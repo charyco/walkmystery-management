@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>收支、利润与分配明细管理系统</title>
+    <style>
+        /* 样式沿用并优化 */
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 20px; background-color: #f0f2f5; color: #333; }
+        .container { max-width: 1200px; margin: auto; background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); }
+        h2 { color: #007bff; border-bottom: 3px solid #007bff; padding-bottom: 10px; margin-bottom: 25px; }
+        .section-header { margin-top: 30px; border-bottom: 1px solid #ddd; padding-bottom: 5px; color: #28a745; font-size: 1.2em; font-weight: bold; }
+        .input-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px; }
+        .input-group label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 0.9em; }
+        .required-text { color: red; margin-left: 5px; }
+        .input-group input, .input-group select, .input-group textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+        #payment-details, #other-category-input, #new-book-owner { display: none; }
+        #record-type-select { grid-column: span 4; }
+        .full-width { grid-column: span 4; }
+        .half-width { grid-column: span 2; }
+
+        button { background-color: #28a745; color: white; padding: 12px 20px; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; transition: background-color 0.3s; margin-top: 10px; width: 100%; }
+        button:hover { background-color: #218838; }
+        #export-csv-btn { background-color: #ffc107; color: #333; margin-top: 15px; }
+        #export-csv-btn:hover { background-color: #e0a800; }
+        .result-table, #record-list, #share-detail-table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.9em;}
+        .result-table th, .result-table td, #record-list th, #record-list td, #share-detail-table th, #share-detail-table td { border: 1px solid #eee; padding: 8px 10px; text-align: left; }
+        .result-table th, #record-list th, #share-detail-table th { background-color: #f8f9fa; color: #495057; }
+        .highlight-profit td:last-child { font-weight: bold; color: #dc3545; font-size: 1.1em; }
+        .highlight-share td:last-child { font-weight: bold; color: #007bff; }
+        .remove-btn { background-color: #dc3545; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 0.8em; }
+        .total-row { font-weight: bold; background-color: #e6f7ff; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🧩 收支、利润与分配明细管理系统</h2>
+
+    <div class="section-header">1. 录入收支数据</div>
+    <div class="input-grid">
+        <div class="input-group" id="record-type-select">
+            <label for="input-type">记录类型</label>
+            <select id="input-type" onchange="toggleInputs()">
+                <option value="collection">收款</option>
+                <option value="payment">付款</option>
+            </select>
+        </div>
+        
+        <div class="input-group">
+            <label for="input-amount">金额 (元) <span class="required-text">(必填)</span></label>
+            <input type="number" id="input-amount" value="" min="0" placeholder="收款填应收，付款填支出">
+        </div>
+
+        <div class="input-group" id="sales-cost-details">
+            <label for="input-sales-cost">销售营销费用 (元) <span class="required-text">(必填)</span></label>
+            <input type="number" id="input-sales-cost" value="0" min="0">
+        </div>
+        <div class="input-group" id="ad-cost-details">
+            <label for="input-ad-cost">广告营销费用 (元) <span class="required-text">(必填)</span></label>
+            <input type="number" id="input-ad-cost" value="0" min="0">
+        </div>
+        <div class="input-group" id="leader-count-details">
+            <label for="input-leader-count">线下领队人数 (人) <span class="required-text">(必填)</span></label>
+            <input type="number" id="input-leader-count" value="0" min="0">
+        </div>
+        
+        <div class="input-group" id="sales-person-details">
+            <label for="input-sales-person">销售负责人 <span class="required-text">(必填)</span></label>
+            <input type="text" id="input-sales-person" placeholder="销售负责人姓名">
+        </div>
+
+        <div class="input-group" id="session-details">
+            <label for="input-session">场次 <span class="required-text">(必填)</span></label>
+            <input type="text" id="input-session" placeholder="场次时间或描述">
+        </div>
+        
+        <div class="input-group" id="book-details">
+            <label for="input-book-name">本子/产品名称 <span class="required-text">(必填)</span></label>
+            <select id="input-book-name" onchange="checkNewBook()">
+                </select>
+            <input type="text" id="new-book-owner" placeholder="请输入'新本子名称,产品负责人'，用逗号分隔" style="margin-top:5px;">
+        </div>
+
+        <div class="input-group" id="leader-person-details">
+            <label for="input-leader-person">领队人 <span style="font-weight: normal;">(非必填)</span></label>
+            <input type="text" id="input-leader-person" placeholder="领队人姓名">
+        </div>
+        
+        
+        <div class="input-group half-width" id="payment-details">
+            <label for="input-payment-category">付款类目 <span class="required-text">(必填)</span></label>
+            <select id="input-payment-category" onchange="checkOtherCategory()">
+                </select>
+            <input type="text" id="other-category-input" placeholder="输入新的付款类目名称" style="margin-top:5px;">
+        </div>
+
+        <div class="input-group full-width">
+            <label for="input-note">备注 <span class="required-text">(必填)</span></label>
+            <input type="text" id="input-note" placeholder="其他详细信息">
+        </div>
+    </div>
+    <button onclick="addRecord()">添加记录并计算</button>
+
+    <div class="section-header">2. 累计利润分配计算结果</div>
+    <div id="results">
+        <table class="result-table">
+            <thead>
+                <tr>
+                    <th>项目</th>
+                    <th>金额 (元)</th>
+                </tr>
+            </thead>
+            <tbody id="result-body">
+                </tbody>
+        </table>
+    </div>
+    
+    <div class="section-header">3. 产品/销售负责人应分金额明细 (基于可分配利润)</div>
+    <table id="share-detail-table">
+        <thead>
+            <tr>
+                <th>角色</th>
+                <th>姓名</th>
+                <th>应分总金额 (元)</th>
+            </tr>
+        </thead>
+        <tbody id="share-detail-body">
+            </tbody>
+    </table>
+
+    <div class="section-header">4. 所有收支记录列表</div>
+    <button id="export-csv-btn" onclick="exportToCSV()">导出所有数据 (CSV)</button>
+    <table id="record-list">
+        <thead>
+            <tr>
+                <th>日期</th>
+                <th>类型</th>
+                <th>应收/支出</th>
+                <th>销售营销</th>
+                <th>广告营销</th>
+                <th>实收金额</th>
+                <th>领队成本</th>
+                <th>单笔利润</th>
+                <th>本子 / 类目</th>
+                <th>产品负责人</th>
+                <th>销售负责人</th>
+                <th>领队人</th>
+                <th>场次</th>
+                <th>备注</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody id="record-table-body">
+            </tbody>
+    </table>
+    <button class="reset-btn" onclick="clearAllData()">清空所有记录和映射 (谨慎操作)</button>
+
+</div>
+
+<script>
+    const RECORD_KEY = 'profitRecords';
+    const MAP_KEY = 'bookToOwnerMap';
+    const CATEGORY_KEY = 'paymentCategories';
+    const LEADER_COST_PER_PERSON = 25;
+    const DEFAULT_CATEGORIES = ['团建', '商务', '市场', '其他费用'];
+    const OTHER_CATEGORY_VALUE = 'OTHER_CUSTOM'; // 用于表示用户输入的新类目
+    
+    // --- 映射、类目和数据加载/保存 ---
+    function getBookMap() {
+        const data = localStorage.getItem(MAP_KEY);
+        return data ? JSON.parse(data) : {};
+    }
+    function saveBookMap(map) {
+        localStorage.setItem(MAP_KEY, JSON.stringify(map));
+    }
+    function getCustomCategories() {
+        const data = localStorage.getItem(CATEGORY_KEY);
+        return data ? JSON.parse(data) : [];
+    }
+    function saveCustomCategories(categories) {
+        localStorage.setItem(CATEGORY_KEY, JSON.stringify(categories));
+    }
+    function getRecords() {
+        const data = localStorage.getItem(RECORD_KEY);
+        return data ? JSON.parse(data) : [];
+    }
+    function saveRecords(records) {
+        localStorage.setItem(RECORD_KEY, JSON.stringify(records));
+    }
+
+    // --- UI 动态加载/切换 ---
+    function loadBookNames() {
+        const bookMap = getBookMap();
+        const select = document.getElementById('input-book-name');
+        select.innerHTML = '<option value="">-- 请选择本子 --</option>';
+        
+        for (const book in bookMap) {
+            const option = document.createElement('option');
+            option.value = book;
+            option.textContent = `${book} (负责人: ${bookMap[book]})`;
+            select.appendChild(option);
+        }
+        
+        const newOption = document.createElement('option');
+        newOption.value = 'NEW_BOOK';
+        newOption.textContent = '输入新本子名称...';
+        select.appendChild(newOption);
+        
+        checkNewBook();
+    }
+
+    // 检查是否选择了“新本子”，显示产品负责人输入框
+    function checkNewBook() {
+        const select = document.getElementById('input-book-name');
+        const newOwnerInput = document.getElementById('new-book-owner');
+        if (select.value === 'NEW_BOOK') {
+            newOwnerInput.style.display = 'block';
+            newOwnerInput.required = true;
+            newOwnerInput.placeholder = "请输入'新本子名称,产品负责人'，用逗号分隔";
+        } else {
+            newOwnerInput.style.display = 'none';
+            newOwnerInput.required = false;
+        }
+    }
+
+    // 加载付款类目下拉菜单
+    function loadPaymentCategories() {
+        const customCategories = getCustomCategories();
+        const select = document.getElementById('input-payment-category');
+        select.innerHTML = '';
+        
+        const allCategories = [...DEFAULT_CATEGORIES, ...customCategories];
+
+        allCategories.forEach(cat => {
+            const option = document.createElement('option');
+            option.value = cat;
+            option.textContent = cat;
+            select.appendChild(option);
+        });
+
+        const otherOption = document.createElement('option');
+        otherOption.value = OTHER_CATEGORY_VALUE;
+        otherOption.textContent = '其他 (输入新类目)';
+        select.appendChild(otherOption);
+        
+        checkOtherCategory();
+    }
+
+    // 检查是否选择了“其他”类目，显示输入框
+    function checkOtherCategory() {
+        const select = document.getElementById('input-payment-category');
+        const otherInput = document.getElementById('other-category-input');
+        if (select.value === OTHER_CATEGORY_VALUE) {
+            otherInput.style.display = 'block';
+            otherInput.required = true;
+            otherInput.placeholder = '输入新的付款类目名称';
+        } else {
+            otherInput.style.display = 'none';
+            otherInput.required = false;
+        }
+    }
+
+    // 切换输入项显示
+    function toggleInputs() {
+        const type = document.getElementById('input-type').value;
+        const isCollection = type === 'collection';
+
+        document.getElementById('sales-cost-details').style.display = isCollection ? 'block' : 'none';
+        document.getElementById('ad-cost-details').style.display = isCollection ? 'block' : 'none';
+        document.getElementById('leader-count-details').style.display = isCollection ? 'block' : 'none';
+        document.getElementById('leader-person-details').style.display = isCollection ? 'block' : 'none';
+        document.getElementById('session-details').style.display = isCollection ? 'block' : 'none';
+        document.getElementById('sales-person-details').style.display = isCollection ? 'block' : 'none';
+        document.getElementById('book-details').style.display = isCollection ? 'block' : 'none';
+        
+        document.getElementById('payment-details').style.display = isCollection ? 'none' : 'block';
+        
+        if (isCollection) {
+            document.getElementById('input-amount').placeholder = '应收金额';
+        } else {
+            document.getElementById('input-amount').placeholder = '实际支出金额';
+            checkOtherCategory();
+        }
+        
+        // 隐藏不相关的“新本子”输入框
+        document.getElementById('new-book-owner').style.display = 'none';
+    }
+
+    // --- 核心计算逻辑 ---
+    function calculateProfit(records) {
+        let totalNetProfit = 0;
+        let totalRevenue = 0;
+        let totalSalesMarketing = 0;
+        let totalAdMarketing = 0;
+        let totalLeaderCost = 0;
+        let totalPayment = 0;
+
+        records.forEach(record => {
+            if (record.type === 'collection') {
+                totalNetProfit += record.netProfit || 0;
+                totalRevenue += record.amount;
+                totalSalesMarketing += record.salesCost;
+                totalAdMarketing += record.adCost;
+                totalLeaderCost += record.leaderCost;
+            } else if (record.type === 'payment') {
+                totalPayment += record.amount;
+            }
+        });
+        
+        // 最终可分配利润 = 所有收款利润总和 - 所有付款总和
+        const finalProfitForDistribution = totalNetProfit - totalPayment;
+        
+        let results = {
+            total_revenue: totalRevenue,
+            total_sales_marketing: totalSalesMarketing,
+            total_ad_marketing: totalAdMarketing,
+            total_leader_cost: totalLeaderCost,
+            total_collection_profit: totalNetProfit, // 收款总利润（未减付款）
+            total_payment: totalPayment, // 总付款额
+            final_profit: finalProfitForDistribution, // 最终净利润
+            
+            // 分配项初始化为 0
+            team_reserve: 0, distributable_profit: 0, product_owner_share: 0, 
+            sales_lead_share: 0, team_member_total_share: 0, per_team_member_share: 0
+        };
+
+        if (finalProfitForDistribution > 0) {
+            // 利润分配
+            results.team_reserve = finalProfitForDistribution * 0.40;
+            const distributable_profit = finalProfitForDistribution * 0.60;
+            results.distributable_profit = distributable_profit;
+            
+            // 60% 可分配利润的细分
+            results.product_owner_share = distributable_profit * 0.40;
+            results.sales_lead_share = distributable_profit * 0.30;
+            results.team_member_total_share = distributable_profit * 0.30;
+            results.per_team_member_share = results.team_member_total_share / 3;
+        }
+
+        return results;
+    }
+
+    // --- 负责人分配明细计算 ---
+    function calculateRoleShare(totalDistributableProfit) {
+        const records = getRecords();
+        
+        // 1. 计算所有收款记录的总利润 (作为权重分母)
+        const totalCollectionProfit = records
+            .filter(r => r.type === 'collection')
+            .reduce((sum, record) => sum + (record.netProfit || 0), 0);
+
+        if (totalCollectionProfit <= 0) {
+            return {};
+        }
+
+        // 初始化分配明细结构: 存储每个人作为产品负责人和销售负责人的累计份额
+        const shareDetails = {}; 
+        
+        const initPersonShare = (person) => {
+            if (!shareDetails[person]) {
+                shareDetails[person] = { product: 0, sales: 0 };
+            }
+        };
+
+        // 2. 产品负责人分配 (40% of 60% distributable profit)
+        const totalProductOwnerShare = totalDistributableProfit * 0.40;
+        
+        records.filter(r => r.type === 'collection').forEach(record => {
+            const owner = record.productOwner; 
+            const profitWeight = (record.netProfit || 0) / totalCollectionProfit;
+            const allocatedShare = totalProductOwnerShare * profitWeight;
+            
+            if (owner) {
+                initPersonShare(owner);
+                shareDetails[owner].product += allocatedShare;
+            }
+        });
+        
+        // 3. 销售负责人分配 (30% of 60% distributable profit)
+        const totalSalesLeadShare = totalDistributableProfit * 0.30;
+        
+        records.filter(r => r.type === 'collection').forEach(record => {
+            const salesPerson = record.salesPerson;
+            const profitWeight = (record.netProfit || 0) / totalCollectionProfit;
+            const allocatedShare = totalSalesLeadShare * profitWeight;
+            
+            if (salesPerson) {
+                initPersonShare(salesPerson);
+                shareDetails[salesPerson].sales += allocatedShare;
+            }
+        });
+
+        return shareDetails;
+    }
+
+    // --- 数据渲染 ---
+
+    function renderShareDetails(distributableProfit) {
+        const shareDetailBody = document.getElementById('share-detail-body');
+        shareDetailBody.innerHTML = '';
+        
+        if (distributableProfit <= 0) {
+            shareDetailBody.innerHTML = '<tr><td colspan="3">当前没有可分配利润，或利润为负。</td></tr>';
+            return;
+        }
+
+        const shareDetails = calculateRoleShare(distributableProfit);
+        
+        let grandTotal = 0;
+        let rows = [];
+
+        for (const person in shareDetails) {
+            const detail = shareDetails[person];
+            const totalShare = detail.product + detail.sales;
+            grandTotal += totalShare;
+
+            // 产品负责人角色明细
+            if (detail.product > 0) {
+                rows.push({ role: '产品负责人', name: person, share: detail.product });
+            }
+            
+            // 销售负责人角色明细
+            if (detail.sales > 0) {
+                rows.push({ role: '销售负责人', name: person, share: detail.sales });
+            }
+        }
+        
+        // 按姓名排序，使同一人的份额集中显示
+        rows.sort((a, b) => a.name.localeCompare(b.name));
+
+        rows.forEach(item => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${item.role}</td><td>${item.name}</td><td>${item.share.toFixed(2)}</td>`;
+            shareDetailBody.appendChild(tr);
+        });
+
+        // 普通成员总计（剩余 30%）
+        const memberTotalShare = distributableProfit * 0.30;
+        const perMemberShare = memberTotalShare / 3;
+
+        const memberRow = document.createElement('tr');
+        memberRow.className = 'total-row';
+        memberRow.innerHTML = `<td colspan="2">普通成员总计 (3人)</td><td>${memberTotalShare.toFixed(2)}</td>`;
+        shareDetailBody.appendChild(memberRow);
+        
+        const perMemberRow = document.createElement('tr');
+        perMemberRow.innerHTML = `<td colspan="2">└ 每位普通成员</td><td>${perMemberShare.toFixed(2)}</td>`;
+        shareDetailBody.appendChild(perMemberRow);
+        
+        // 总计核对行
+        const totalCheckRow = document.createElement('tr');
+        totalCheckRow.className = 'total-row';
+        const finalCheckTotal = grandTotal + memberTotalShare;
+        totalCheckRow.innerHTML = `<td colspan="2">分配总额核对</td><td>${finalCheckTotal.toFixed(2)}</td>`;
+        shareDetailBody.appendChild(totalCheckRow);
+        
+        // 警告行
+        if (Math.abs(finalCheckTotal - distributableProfit) > 0.01) {
+             const warningRow = document.createElement('tr');
+             warningRow.innerHTML = `<td colspan="3" style="color: red;">警告：分配总额 (${finalCheckTotal.toFixed(2)}) 与可分配利润 (${distributableProfit.toFixed(2)}) 不符，请检查数据。</td>`;
+             shareDetailBody.appendChild(warningRow);
+        }
+    }
+
+
+    function renderAll() {
+        const records = getRecords();
+        
+        loadBookNames(); 
+        loadPaymentCategories(); 
+        
+        // --- A. 渲染记录列表 ---
+        const recordTableBody = document.getElementById('record-table-body');
+        recordTableBody.innerHTML = '';
+        
+        records.forEach(record => {
+            const tr = document.createElement('tr');
+            
+            let itemDetail = '';
+            let productOwner = '';
+            
+            if (record.type === 'collection') {
+                itemDetail = record.bookName;
+                productOwner = record.productOwner || '未找到';
+            } else {
+                itemDetail = record.category;
+            }
+
+            // 渲染数据
+            const type = record.type === 'collection';
+            tr.innerHTML = `
+                <td>${new Date(record.date).toLocaleDateString()}</td>
+                <td>${type ? '收款' : '付款'}</td>
+                <td>${record.amount.toFixed(2)}</td>
+                <td>${type ? (record.salesCost || 0).toFixed(2) : '-'}</td>
+                <td>${type ? (record.adCost || 0).toFixed(2) : '-'}</td>
+                <td>${type ? (record.actualRevenue || 0).toFixed(2) : '-'}</td>
+                <td>${type ? (record.leaderCost || 0).toFixed(2) : '-'}</td>
+                <td>${type ? `<strong style="color: ${record.netProfit > 0 ? 'green' : 'red'};">${record.netProfit.toFixed(2)}</strong>` : '-'}</td>
+                <td>${itemDetail}</td>
+                <td>${type ? productOwner : '-'}</td>
+                <td>${record.salesPerson || '-'}</td>
+                <td>${record.leaderPerson || '-'}</td>
+                <td>${record.session || '-'}</td>
+                <td>${record.note || '-'}</td>
+                <td><button class="remove-btn" onclick="removeRecord(${record.id})">删除</button></td>
+            `;
+            recordTableBody.appendChild(tr);
+        });
+
+        // --- B. 渲染累计计算结果 ---
+        const results = calculateProfit(records);
+        const resultBody = document.getElementById('result-body');
+        resultBody.innerHTML = '';
+
+        const rows = [
+            { label: '--- 汇总数据 ---', value: '', class: '' },
+            { label: '累计总应收', value: results.total_revenue, class: '' },
+            { label: '累计销售营销支出', value: results.total_sales_marketing, class: '' },
+            { label: '累计广告营销支出', value: results.total_ad_marketing, class: '' },
+            { label: '累计领队总成本', value: results.total_leader_cost, class: '' },
+            { label: '累计付款/支出 (非营销)', value: results.total_payment, class: '' },
+            { label: '--- 利润分配基数 ---', value: '', class: '' },
+            { label: '累计收款利润总额', value: results.total_collection_profit, class: '' },
+            { label: '🔴 最终净利润 (可分配基数)', value: results.final_profit, class: 'highlight-profit' },
+            { label: '--- 最终分配明细 ---', value: '', class: '' },
+            { label: '公积金 (留存 40%)', value: results.team_reserve, class: '' },
+            { label: '可分配利润 (60%)', value: results.distributable_profit, class: 'highlight-profit' },
+        ];
+
+        rows.forEach(item => {
+            const tr = document.createElement('tr');
+            tr.className = item.class;
+            const valueDisplay = item.value === '' ? '' : item.value.toFixed(2);
+            tr.innerHTML = `<td>${item.label}</td><td>${valueDisplay}</td>`;
+            resultBody.appendChild(tr);
+        });
+        
+        // --- C. 渲染负责人明细 ---
+        renderShareDetails(results.distributable_profit);
+    }
+
+    function addRecord() {
+        const type = document.getElementById('input-type').value;
+        const amount = parseFloat(document.getElementById('input-amount').value);
+        const note = document.getElementById('input-note').value.trim();
+
+        // 基础金额和备注校验 (必填)
+        if (isNaN(amount) || amount <= 0) { 
+            alert("请确保金额为有效的正数 (应收或支出)。");
+            return;
+        }
+        if (!note) { 
+            alert("请输入备注 (必填)。");
+            return; 
+        }
+
+        let newRecord = {
+            id: Date.now(),
+            date: new Date().toISOString(),
+            type: type,
+            amount: amount, 
+            note: note
+        };
+
+        if (type === 'collection') {
+            // 收款独有字段及校验 (必填)
+            const salesCost = parseFloat(document.getElementById('input-sales-cost').value) || 0;
+            const adCost = parseFloat(document.getElementById('input-ad-cost').value) || 0;
+            const leaderCount = parseInt(document.getElementById('input-leader-count').value) || 0;
+            const salesPerson = document.getElementById('input-sales-person').value.trim();
+            const leaderPerson = document.getElementById('input-leader-person').value.trim(); // 非必填，无需校验
+            const session = document.getElementById('input-session').value.trim(); // 必填
+
+            const bookSelect = document.getElementById('input-book-name');
+            let bookName = bookSelect.value;
+
+            // 必填字段校验
+            if (bookSelect.value === '') { alert("请选择本子名称 (必填)。"); return; }
+            if (!salesPerson) { alert("请输入销售负责人姓名 (必填)。"); return; }
+            if (!session) { alert("请输入场次 (必填)。"); return; } 
+            if (salesCost < 0 || adCost < 0 || leaderCount < 0) { alert("费用和人数不能为负数。"); return; }
+
+            // 本子映射逻辑 (包括新增本子和负责人)
+            let bookMap = getBookMap();
+            let productOwner = '';
+
+            if (bookName === 'NEW_BOOK') {
+                const newOwnerInput = document.getElementById('new-book-owner').value.trim();
+                const parts = newOwnerInput.split(/[,，]/).map(p => p.trim()).filter(p => p.length > 0);
+                if (parts.length < 2) { 
+                    alert("请输入'本子名称,产品负责人姓名'，用逗号分隔 (必填)。"); 
+                    return; 
+                }
+                bookName = parts[0];
+                productOwner = parts[1];
+                bookMap[bookName] = productOwner;
+                saveBookMap(bookMap);
+            } else {
+                productOwner = bookMap[bookName];
+            }
+
+            // 单笔计算
+            const actualRevenue = amount - salesCost - adCost;
+            const leaderCost = leaderCount * LEADER_COST_PER_PERSON;
+            const netProfit = actualRevenue - leaderCost;
+            
+            // 存储收款数据
+            Object.assign(newRecord, {
+                salesCost, adCost, leaderCount, salesPerson, leaderPerson, session, bookName, productOwner,
+                actualRevenue, leaderCost, netProfit
+            });
+            
+        } else { // type === 'payment'
+            // 付款独有字段及校验 (类目必填)
+            const categorySelect = document.getElementById('input-payment-category').value;
+            let categoryName = categorySelect;
+
+            if (categorySelect === OTHER_CATEGORY_VALUE) {
+                const newCategoryName = document.getElementById('other-category-input').value.trim();
+                if (!newCategoryName) { alert("请输入新的付款类目名称 (必填)。"); return; }
+                
+                let customCategories = getCustomCategories();
+                if (!customCategories.includes(newCategoryName)) {
+                    customCategories.push(newCategoryName);
+                    saveCustomCategories(customCategories);
+                }
+                categoryName = newCategoryName;
+            }
+
+            newRecord.category = categoryName;
+        }
+
+        const records = getRecords();
+        records.push(newRecord);
+        saveRecords(records);
+
+        // 清空输入框
+        document.getElementById('input-amount').value = '';
+        document.getElementById('input-sales-cost').value = '0';
+        document.getElementById('input-ad-cost').value = '0';
+        document.getElementById('input-leader-count').value = '0';
+        document.getElementById('input-sales-person').value = '';
+        document.getElementById('input-leader-person').value = '';
+        document.getElementById('input-session').value = '';
+        document.getElementById('input-note').value = '';
+        document.getElementById('input-book-name').value = '';
+        document.getElementById('new-book-owner').value = '';
+        
+        document.getElementById('input-payment-category').value = DEFAULT_CATEGORIES[0];
+        checkOtherCategory();
+
+        renderAll();
+    }
+
+    function removeRecord(id) {
+        if (!confirm("确定要删除这条记录吗？")) return;
+        
+        let records = getRecords();
+        records = records.filter(record => record.id !== id);
+        saveRecords(records);
+        renderAll();
+    }
+
+    function clearAllData() {
+        if (!confirm("警告：确定要清空所有记录、本子映射和自定义类目吗？此操作不可撤销！")) return;
+        
+        localStorage.removeItem(RECORD_KEY);
+        localStorage.removeItem(MAP_KEY);
+        localStorage.removeItem(CATEGORY_KEY);
+        renderAll();
+    }
+    
+    // --- CSV 导出功能 ---
+    function exportToCSV() {
+        const records = getRecords();
+        if (records.length === 0) {
+            alert("没有数据可以导出。");
+            return;
+        }
+
+        // 1. 设置表头 (包含所有可能的列)
+        let csv = [
+            ["日期", "类型", "应收/支出(元)", "销售营销(元)", "广告营销(元)", "实收金额(元)", "领队成本(元)", "单笔利润(元)", 
+             "本子/类目", "产品负责人", "销售负责人", "领队人", "场次", "备注", "ID"]
+        ];
+
+        // 2. 填充数据
+        records.forEach(record => {
+            const isCollection = record.type === 'collection';
+            
+            const row = [
+                new Date(record.date).toLocaleDateString(),
+                isCollection ? '收款' : '付款',
+                record.amount.toFixed(2),
+                // 收款特有字段
+                isCollection ? (record.salesCost || 0).toFixed(2) : '-',
+                isCollection ? (record.adCost || 0).toFixed(2) : '-',
+                isCollection ? (record.actualRevenue || 0).toFixed(2) : '-',
+                isCollection ? (record.leaderCost || 0).toFixed(2) : '-',
+                isCollection ? (record.netProfit || 0).toFixed(2) : '-',
+                // 共同字段
+                isCollection ? record.bookName : record.category,
+                isCollection ? record.productOwner || '-' : '-',
+                isCollection ? record.salesPerson || '-' : '-',
+                isCollection ? record.leaderPerson || '-' : '-',
+                isCollection ? record.session || '-' : '-',
+                // 备注处理
+                record.note ? `"${record.note.replace(/"/g, '""')}"` : '-',
+                record.id
+            ];
+            csv.push(row);
+        });
+
+        // 3. 转换为 CSV 格式
+        const csvString = csv.map(e => e.join(",")).join("\n");
+
+        // 4. 创建并下载文件
+        const filename = `收支与利润分配记录_${new Date().toISOString().slice(0, 10)}.csv`;
+        const blob = new Blob(["\ufeff" + csvString], { type: 'text/csv;charset=utf-8;' });
+        
+        if (navigator.msSaveBlob) { 
+            navigator.msSaveBlob(blob, filename);
+        } else {
+            const link = document.createElement("a");
+            if (link.download !== undefined) { 
+                const url = URL.createObjectURL(blob);
+                link.setAttribute("href", url);
+                link.setAttribute("download", filename);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        }
+    }
+
+
+    // 页面加载时执行一次初始化
+    window.onload = function() {
+        loadBookNames(); 
+        loadPaymentCategories(); 
+        toggleInputs(); 
+        renderAll();
+    };
+</script>
+
+</body>
+</html>
